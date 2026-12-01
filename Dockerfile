@@ -12,11 +12,13 @@ FROM golang:1.27-alpine AS pubgate-build
 ENV GOTOOLCHAIN=auto \
     CGO_ENABLED=0
 WORKDIR /src
-# 暗号化されたシークレットの復号(SECRETS_ENC)に、age(パスフレーズ=scrypt)を使う。版は固定。取得したものは、Go のチェックサム DB が検証する。
+# 暗号化されたシークレットの復号(SECRETS_ENC)に、age(パスフレーズ=scrypt)を使う。age の版は固定。取得したものは、Go のチェックサム DB が検証する。
+# age の依存（golang.org/x/crypto など）は、go get -u で、ビルド時点の最新の minor/patch にする。
+# ビルドのキャッシュが効くので、この RUN は、pubgate.go か AGE_VERSION が変わるか、キャッシュを消すまで、再実行されない。
 ARG AGE_VERSION=v1.2.1
 COPY pubgate.go ./
 RUN go mod init pubgate && \
-    go get filippo.io/age@${AGE_VERSION} && \
+    go get -u filippo.io/age@${AGE_VERSION} && \
     go build -trimpath -ldflags="-s -w" -o /out/pubgate .
 
 # OpenBao が、Casdoor の内部口の証明書を検証するための、ルート証明書だけを取り出す。

@@ -4,6 +4,8 @@ services:
     runtime: docker
     dockerfilePath: ./Dockerfile
     plan: free
+    # デプロイは、手動で行う（再デプロイは OpenBao を封印するため。unseal が要る）
+    autoDeploy: false
     envVars:
       - key: BAO_ADDR
         value: https://openbao.jyrac.stki.org

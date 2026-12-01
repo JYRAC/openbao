@@ -4,7 +4,7 @@
   "enabledManagers": ["dockerfile", "custom.regex"],
   "dependencyDashboard": false,
   "timezone": "Asia/Tokyo",
-  "minimumReleaseAge": "2 days",
+  "minimumReleaseAge": "3 days",
   "internalChecksFilter": "strict",
   "prConcurrentLimit": 1,
   "automerge": false,
@@ -21,9 +21,8 @@
   ],
   "packageRules": [
     {
-      "matchDepNames": ["netbirdio/netbird"],
-      "matchUpdateTypes": ["minor", "major"],
-      "enabled": false
+      "matchUpdateTypes": ["major"],
+      "addLabels": ["major"]
     },
     {
       "matchUpdateTypes": ["patch"],
