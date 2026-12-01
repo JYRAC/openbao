@@ -7,7 +7,11 @@ services:
     envVars:
       - key: BAO_ADDR
         value: https://openbao.jyrac.stki.org
-      - key: STORAGE_PG_CONNECTION_URL
+      # 暗号化したシークレット(age -p の出力を base64 の 1 行にしたもの)。管理画面には、暗号文だけが載る。
+      # 中身(JSON)は、STORAGE_PG_CONNECTION_URL / NB_TLS_KEY_B64 / NB_CONFIG_B64 / (初回だけ NB_SETUP_KEY, NB_PRINT_CONFIG)。
+      # 起動のたびに、ロック中になる。POST https://openbao.jyrac.stki.org/unlock (p=パスワード) で復号すると、起動が続く。
+      # 値を、元の名前で、直接入れても、従来どおり動く(SECRETS_ENC が無ければ、待たない)。
+      - key: SECRETS_ENC
         sync: false
       # ---- NetBird（段階 1）。戻すときは、NETBIRD_ENABLED を消して、再デプロイ ----
       - key: NETBIRD_ENABLED
@@ -17,16 +21,9 @@ services:
       # make-cert.sh の出力（証明書は公開情報、鍵は秘密）
       - key: NB_TLS_CERT_B64
         sync: false
-      - key: NB_TLS_KEY_B64
-        sync: false
-      # 初回の登録のときだけ入れて、ピア設定を復元できたら、消す
-      - key: NB_SETUP_KEY
-        sync: false
-      - key: NB_PRINT_CONFIG
-        sync: false
-      # 初回の登録のあと、ログの NB_CONFIG_B64=... の値を入れる
-      - key: NB_CONFIG_B64
-        sync: false
+      # NB_TLS_KEY_B64 は、SECRETS_ENC の中(秘密)。
+      # NB_SETUP_KEY(初回の登録のときだけ。復元できたら、消す)、NB_PRINT_CONFIG、
+      # NB_CONFIG_B64(初回の登録のあと、ログの NB_CONFIG_B64=... の値)も、SECRETS_ENC の中に入れて、作り直す。
       # Casdoor の内部口 A（固定ピアの NetBird の IP:8443）。OIDC ログインの、サーバー側の通信が、ここを通る。
       # 空だと公開側につなぐ（C6 の前の、一時的な代替）。OIDC の設定（oidc_discovery_url など）は、変えない。
       - key: CASDOOR_NB_ADDR

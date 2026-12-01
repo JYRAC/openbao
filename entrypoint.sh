@@ -1,12 +1,33 @@
 #!/bin/sh
 set -eu
 
-# 保存先（Postgres）の接続URLを差し込む（従来どおり）
-sed -i "s|STORAGE_PG_CONNECTION_URL_PLACEHOLDER|${STORAGE_PG_CONNECTION_URL}|g" /openbao/config/openbao.hcl
+# 暗号化されたシークレット（任意。SECRETS_ENC があるときだけ）の、受け渡しの置き場所（メモリ上。ディスクには、書かない）
+if [ -n "${SECRETS_ENC:-}" ]; then
+  SECRETS_DIR="${SECRETS_DIR:-/dev/shm}"
+  [ -d "$SECRETS_DIR" ] && [ -w "$SECRETS_DIR" ] || SECRETS_DIR=/tmp
+  export SECRETS_DIR
+fi
 
 # 公開側(0.0.0.0:8200)の入口。OpenBao の起動を待たずに、すぐ受ける(Render が、ポートを見つけられるように)。
 # 既定は /healthz だけに応答する。OPENBAO_PUBLIC=open のときだけ、OpenBao 本体に流す(緊急用)。落ちたら、立て直す。
+# SECRETS_ENC があるときは、POST /unlock も受ける(下の、復号の待ち)。
 ( while :; do pubgate; sleep 2; done ) &
+
+# SECRETS_ENC があるときは、パスワードで復号されるまで、ここで待つ(/healthz は、待っている間も、200 を返す)。
+# pubgate が、復号した値を、$SECRETS_DIR/openbao-secrets.env に、0600 で書く。読み込んだら、すぐ消す。
+# 再起動すると、コンテナが新しくなるので、また、ロック中から始まる。
+if [ -n "${SECRETS_ENC:-}" ]; then
+  echo "SECRETS: ロック中です。POST /unlock で、パスワードを入力してください"
+  while [ ! -s "$SECRETS_DIR/openbao-secrets.env" ]; do sleep 1; done
+  : > "$SECRETS_DIR/openbao-unlocked"   # 先に印を付ける(pubgate が、/unlock を閉じたままにするため)
+  . "$SECRETS_DIR/openbao-secrets.env"
+  rm -f "$SECRETS_DIR/openbao-secrets.env"
+  unset SECRETS_ENC
+  echo "SECRETS: 復号した値を読み込みました"
+fi
+
+# 保存先（Postgres）の接続URLを差し込む（従来どおり。復号のあとで）
+sed -i "s|STORAGE_PG_CONNECTION_URL_PLACEHOLDER|${STORAGE_PG_CONNECTION_URL}|g" /openbao/config/openbao.hcl
 
 # プロセスが、生きているか（終了済みで、まだ回収されていないもの = ゾンビ は、生きていないとみなす）
 alive() {
