@@ -103,6 +103,25 @@ else
   echo "NB: Casdoor へは、公開側でつなぎます (CASDOOR_VIA=public)"
 fi
 
+# 通信量の内訳を調べるための一時的な記録(調査が終わったら消す)。10 分ごとに、ログに出すだけ。
+#   NET total : コンテナから外に送ったバイト数(全部の合計)
+#   NET peer  : NetBird の相手ごとの、受信/送信の累計
+(
+  set +e
+  tx() { awk 'NR>2 { sub(/:/, " "); if ($1 != "lo") t += $10 } END { printf "%.0f", t }' /proc/net/dev; }
+  prev=$(tx)
+  while :; do
+    sleep "${NET_REPORT_SEC:-600}"
+    now=$(tx)
+    echo "NET total tx_bytes=$((now - prev))"
+    prev=$now
+    netbird status -d 2>/dev/null | awk '
+      /^ [^ ]+:$/        { name = $1; type = "" }
+      /Connection type:/ { type = $3 }
+      /Transfer status/  { sub(/.*\(received\/sent\):? */, ""); if ($0 != "0 B/0 B") print "NET peer " name " " type " " $0 }'
+  done
+) &
+
 BAO_PID=""
 start_bao() {
   bao server -config=/openbao/config/openbao.hcl "$@" &
