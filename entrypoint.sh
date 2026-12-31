@@ -122,6 +122,32 @@ fi
   done
 ) &
 
+# 送信先ごとの内訳(調査が終わったら消す)。10 秒ごとに TCP の接続を見て、10 分ごとに
+# 「プロセス 相手:ポート バイト数」を出す。UDP と、10 秒未満で閉じる接続の多くは数えられない。
+(
+  set +e
+  n=0
+  while :; do
+    ss -tinpHO | awk '{
+      proc = "?"; b = 0
+      if (match($0, /users:\(\("[^"]+/)) proc = substr($0, RSTART + 9, RLENGTH - 9)
+      if (match($0, /bytes_sent:[0-9]+/)) b = substr($0, RSTART + 11, RLENGTH - 11)
+      if ($5 !~ /^(127\.|\[::1\]|\[::ffff:127\.)/) print "S", $4, $5, proc, b
+    }'
+    n=$((n + 1))
+    [ $((n % 60)) -eq 0 ] && echo REPORT
+    sleep 10
+  done | awk '
+    $1 == "S" {
+      k = $2 " " $3; d = $5 - last[k]; if (d < 0) d = $5
+      last[k] = $5; sum[$4 " " $3] += d
+    }
+    $1 == "REPORT" {
+      for (x in sum) if (sum[x] > 1000) printf "NET dest %s %.0f\n", x, sum[x]
+      split("", sum); fflush()
+    }'
+) &
+
 BAO_PID=""
 start_bao() {
   bao server -config=/openbao/config/openbao.hcl "$@" &
