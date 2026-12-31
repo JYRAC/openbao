@@ -1,4 +1,7 @@
 #!/bin/sh
+# 通信量対策: NetBird の P2P 接続を試さず、中継だけにする
+export NB_FORCE_RELAY=true
+
 set -eu
 
 # 暗号化されたシークレット（任意。SECRETS_ENC があるときだけ）の、受け渡しの置き場所（メモリ上。ディスクには、書かない）
